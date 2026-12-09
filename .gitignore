@@ -1,0 +1,26 @@
+# Terraform
+**/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+*.tfvars.json
+!*.tfvars.example
+*.tfplan
+
+# Ansible
+*.retry
+.vault_pass
+ansible/inventories/local/
+
+# Secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+secrets.yml
+
+# Python
+.venv/
+__pycache__/
+
