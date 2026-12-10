@@ -1,0 +1,116 @@
+---
+- name: Bootstrap proxmox hosts
+  hosts: hypervisors
+  gather_facts: false
+
+  tasks:
+    - name: List existing proxmox users
+      ansible.builtin.command:
+        cmd: pvesh get /access/users --output-format json
+      register: proxmox_users
+      changed_when: false
+
+    - name: Create Terraform service account
+      ansible.builtin.command:
+        cmd: pveum user add terraform@pve
+      when: "'terraform@pve' not in (proxmox_users.stdout | from_json | map(attribute='userid') | list)"
+
+    - name: List existing Terraform tokens
+      ansible.builtin.command:
+        cmd: pveum user token list terraform@pve --output-format json
+      register: terraform_tokens
+      changed_when: false
+
+    - name: Create Terraform API token
+      ansible.builtin.command:
+        cmd: pveum user token add terraform@pve provider --privsep 1 --output-format json
+      register: terraform_token
+      no_log: true
+      when: "'provider' not in (terraform_tokens.stdout | from_json | map(attribute='tokenid') | list)"
+
+    - name: Save Terraform API token locally
+      ansible.builtin.copy:
+        content: "{{ terraform_token.stdout }}"
+        dest: "{{ lookup('env', 'HOME') }}/.proxmox-terraform-token.json"
+        mode: "0600"
+      delegate_to: localhost
+      no_log: true
+      when: terraform_token is changed
+
+    - name: List existing Proxmox roles
+      ansible.builtin.command:
+        cmd: pveum role list --output-format json
+      register: proxmox_roles
+      changed_when: false
+
+    - name: Create image download role
+      ansible.builtin.command:
+        cmd: pveum role add TerraformImageDownload --privs Sys.AccessNetwork
+      when: >
+        'TerraformImageDownload' not in 
+        (proxmox_roles.stdout | from_json 
+        | map(attribute='roleid') | list)
+
+    - name: List existing ACLs
+      ansible.builtin.command:
+        cmd: pveum acl list --output-format json
+      register: proxmox_acls
+      changed_when: false
+
+    - name: Grant Terraform permissions
+      vars:
+        identities:
+          - type: user
+            id: terraform@pve
+          - type: token
+            id: terraform@pve!provider
+        acl_rules:
+          - path: /
+            role: PVEAuditor
+          - path: /vms
+            role: PVEVMAdmin
+          - path: /storage/local
+            role: PVEDatastoreAdmin
+          - path: /storage/local-lvm
+            role: PVEDatastoreUser
+          - path: /sdn/zones/localnetwork
+            role: PVESDNUser
+          - path: "/nodes/{{ inventory_hostname }}"
+            role: TerraformImageDownload
+
+      ansible.builtin.command:
+        argv:
+          - pveum
+          - acl
+          - modify
+          - "{{ item.1.path }}"
+          - "--{{ item.0.type }}s"
+          - "{{ item.0.id }}"
+          - --roles
+          - "{{ item.1.role }}"
+      loop: "{{ identities | product(acl_rules) | list }}"
+      when: >
+        (proxmox_acls.stdout | from_json
+        | selectattr('path', 'equalto', item.1.path)
+        | selectattr('roleid', 'equalto', item.1.role)
+        | selectattr('type', 'equalto', item.0.type)
+        | selectattr('ugid', 'equalto', item.0.id)
+        | list | length) == 0
+    
+    - name: Get local datastore conf
+      ansible.builtin.command:
+        cmd: pvesh get /storage/local --output-format json
+      register: local_storage
+      changed_when: false
+
+    - name: Enable disk image import
+      vars:
+        content_types: "{{ (local_storage.stdout | from_json).content.split(',') }}"
+      ansible.builtin.command:
+        argv:
+          - pvesm
+          - set
+          - local
+          - --content
+          - "{{ content_types + ['import'] | unique | join(',') }}"
+      when: "'import' not in content_types"
