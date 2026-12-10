@@ -19,6 +19,8 @@ ansible/inventories/local/
 *.pem
 *.key
 secrets.yml
+.envrc
+.direnv/
 
 # Python
 .venv/
