@@ -50,7 +50,7 @@ resource "proxmox_virtual_environment_vm" "moby-dick" {
   }
 
   agent {
-    enabled = false
+    enabled = true
   }
 
   serial_device {}

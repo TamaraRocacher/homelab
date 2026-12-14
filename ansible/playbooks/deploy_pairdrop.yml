@@ -1,0 +1,7 @@
+---
+- name: Deploy PairDrop
+  hosts: moby-dick
+  become: true
+
+  roles:
+    - pairdrop

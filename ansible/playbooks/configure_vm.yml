@@ -1,0 +1,9 @@
+---
+- name: Configure Virtual Machines
+  hosts: moby-dick
+  become: true
+  become_method: sudo
+  become_user: root
+
+  roles:
+    - qemu_guest_agent

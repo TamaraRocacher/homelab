@@ -1,0 +1,9 @@
+services:
+  pairdrop:
+    image: ghcr.io/schlagmichdoch/pairdrop:v1.11.2
+    container_name: pairdrop
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      WS_FALLBACK: "true"

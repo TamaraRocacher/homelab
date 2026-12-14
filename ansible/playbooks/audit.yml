@@ -1,0 +1,31 @@
+---
+- name: Audit proxmox hosts
+  hosts: hypervisors
+  gather_facts: true
+
+  tasks:
+    - name: Display system informations
+      ansible.builtin.debug:
+        msg:
+          hostname: "{{ ansible_facts.hostname }}"
+          cpu_threads: "{{ ansible_facts.processor_vcpus }}"
+          memory_mb: "{{ ansible_facts.memtotal_mb }}"
+
+    - name: Get storage information
+      ansible.builtin.command: pvesm status
+      register: storage
+      changed_when: false
+
+    - name: Display storage information
+      ansible.builtin.debug:
+        var: storage.stdout_lines
+
+    - name: List block devices
+      ansible.builtin.command:
+        cmd: lsblk -o NAME,SIZE,TYPE,FSTYPE,MOUNTPOINTS,MODEL
+      register: block_devices
+      changed_when: false
+
+    - name: Display block devices
+      ansible.builtin.debug:
+        var: block_devices.stdout_lines

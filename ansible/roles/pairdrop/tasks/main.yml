@@ -1,0 +1,17 @@
+---
+- name: Create PairDrop application dir
+  ansible.builtin.file:
+    path: /opt/pairdrop
+    state: directory
+    mode: "0755"
+
+- name: Deploy PairDrop Compose conf
+  ansible.builtin.copy:
+    src: compose.yml
+    dest: /opt/pairdrop/compose.yml
+    mode: "0644"
+
+- name: Deploy PairDrop container
+  community.docker.docker_compose_v2:
+    project_src: /opt/pairdrop
+    state: present
